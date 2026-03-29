@@ -158,7 +158,12 @@
                         <p class="mb-0 mt-2">
                             <span class="badge bg-secondary">{{ bus.bus_type }}</span>
                             <span class="badge bg-dark">{{ bus.double_decker_label }}</span>
+                            {% if bus.is_double_decker %}
+                            <span class="badge bg-warning text-dark">Sitting</span>
+                            <span class="badge bg-primary">Sleeper</span>
+                            {% else %}
                             <span class="badge bg-warning text-dark">{{ bus.seat_layout_label }}</span>
+                            {% endif %}
                         </p>
                     </div>
                     <div class="col-md-4 text-md-end">
@@ -264,6 +269,53 @@
                     </div>
                 </div>
 
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <h5 class="mb-0">
+                            <i class="fas fa-utensils me-2"></i>Food Options
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <p class="mb-3">Select items for your journey:</p>
+                        <div class="form-check d-flex justify-content-between align-items-center mb-2">
+                            <div>
+                                <input class="form-check-input food-checkbox" type="checkbox" value="Sandwich" data-price="120" id="foodSandwich" name="food_items">
+                                <label class="form-check-label" for="foodSandwich">Sandwich</label>
+                            </div>
+                            <span class="text-muted">₹120</span>
+                        </div>
+                        <div class="form-check d-flex justify-content-between align-items-center mb-2">
+                            <div>
+                                <input class="form-check-input food-checkbox" type="checkbox" value="Coffee" data-price="50" id="foodCoffee" name="food_items">
+                                <label class="form-check-label" for="foodCoffee">Coffee</label>
+                            </div>
+                            <span class="text-muted">₹50</span>
+                        </div>
+                        <div class="form-check d-flex justify-content-between align-items-center mb-2">
+                            <div>
+                                <input class="form-check-input food-checkbox" type="checkbox" value="Juice" data-price="80" id="foodJuice" name="food_items">
+                                <label class="form-check-label" for="foodJuice">Juice</label>
+                            </div>
+                            <span class="text-muted">₹80</span>
+                        </div>
+                        <div class="form-check d-flex justify-content-between align-items-center mb-2">
+                            <div>
+                                <input class="form-check-input food-checkbox" type="checkbox" value="Snacks" data-price="60" id="foodSnacks" name="food_items">
+                                <label class="form-check-label" for="foodSnacks">Snacks</label>
+                            </div>
+                            <span class="text-muted">₹60</span>
+                        </div>
+                        <div class="form-check d-flex justify-content-between align-items-center">
+                            <div>
+                                <input class="form-check-input food-checkbox" type="checkbox" value="Meal Box" data-price="250" id="foodMeal" name="food_items">
+                                <label class="form-check-label" for="foodMeal">Meal Box</label>
+                            </div>
+                            <span class="text-muted">₹250</span>
+                        </div>
+                        <small class="text-muted d-block mt-3">Selected food items will be served during your trip.</small>
+                    </div>
+                </div>
+
                 <div class="selection-stat">
                     <strong>Available seats:</strong> {{ bus.available_seats }}
                 </div>
@@ -287,6 +339,18 @@
                             <div class="legend-color bg-primary"></div>
                             <span>Selected</span>
                         </div>
+                        {% if bus.is_double_decker %}
+                        <div class="legend-item ms-3 border-start ps-3">
+                            <i class="fas fa-couch text-warning me-1"></i>
+                            <span class="badge bg-warning text-dark">Sitting</span>
+                            <span class="text-muted small ms-1">Lower Deck</span>
+                        </div>
+                        <div class="legend-item">
+                            <i class="fas fa-bed text-primary me-1"></i>
+                            <span class="badge bg-primary">Sleeper</span>
+                            <span class="text-muted small ms-1">Upper Deck</span>
+                        </div>
+                        {% endif %}
                     </div>
 
                     <div class="text-center mb-4">
@@ -302,8 +366,26 @@
                         <input type="hidden" name="dropping_point" id="droppingInput">
                         <input type="hidden" name="emergency_services_str" id="emergencyServicesInput">
                         <input type="hidden" name="entertainment_items_str" id="entertainmentItemsInput">
+                        <input type="hidden" name="food_items_str" id="foodItemsInput">
 
-                        <div id="seatsContainer" class="mb-4"></div>
+                        <div id="seatsContainer" class="mb-4">
+                            {% if bus.is_double_decker %}
+                                <div class="deck-section mb-5">
+                                    <h5 class="text-primary border-bottom pb-2 mb-3">
+                                        <i class="fas fa-couch me-2"></i>Lower Deck (Sitting)
+                                    </h5>
+                                    <div id="lowerDeckContainer" class="row g-2 justify-content-center"></div>
+                                </div>
+                                <div class="deck-section">
+                                    <h5 class="text-primary border-bottom pb-2 mb-3">
+                                        <i class="fas fa-bed me-2"></i>Upper Deck (Sleeper)
+                                    </h5>
+                                    <div id="upperDeckContainer" class="row g-2 justify-content-center"></div>
+                                </div>
+                            {% else %}
+                                <div id="singleDeckContainer" class="row g-2 justify-content-center"></div>
+                            {% endif %}
+                        </div>
 
                         <div class="card">
                             <div class="card-body">
@@ -362,37 +444,81 @@
         let boardingPoint = "";
         let droppingPoint = "";
 
+        const seatsData = {{ seats|tojson }};
+        const isDoubleDecker = {{ 'true' if bus.is_double_decker else 'false' }};
+
         function createSeatsLayout() {
-            const container = document.getElementById("seatsContainer");
-            container.innerHTML = "";
+            // Natural sort helper function
+            const naturalSort = (a, b) => a.seat_number.localeCompare(b.seat_number, undefined, {numeric: true, sensitivity: 'base'});
+            
+            if (isDoubleDecker) {
+                const lowerContainer = document.getElementById("lowerDeckContainer");
+                const upperContainer = document.getElementById("upperDeckContainer");
+                lowerContainer.innerHTML = "";
+                upperContainer.innerHTML = "";
+                
+                // Filter and natural sort
+                const lowerSeats = seatsData.filter(s => s.deck === 'Lower text').sort(naturalSort);
+                const upperSeats = seatsData.filter(s => s.deck === 'Upper text').sort(naturalSort);
+                
+                // Wait, the deck names in data are 'Lower' and 'Upper'
+                const lowerSeatsFinal = seatsData.filter(s => s.deck === 'Lower').sort(naturalSort);
+                const upperSeatsFinal = seatsData.filter(s => s.deck === 'Upper').sort(naturalSort);
 
-            for (let i = 1; i <= totalSeats; i += 4) {
+                renderDeck(lowerSeatsFinal, lowerContainer);
+                renderDeck(upperSeatsFinal, upperContainer);
+            } else {
+                const container = document.getElementById("singleDeckContainer");
+                container.innerHTML = "";
+                const sortedSeats = [...seatsData].sort(naturalSort);
+                renderDeck(sortedSeats, container);
+            }
+        }
+
+        function renderDeck(seats, container) {
+            // Group seats into rows of 4 (with aisle in middle)
+            for (let i = 0; i < seats.length; i += 4) {
                 const row = document.createElement("div");
-                row.className = "d-flex justify-content-center align-items-center mb-3";
+                row.className = "d-flex justify-content-center align-items-center mb-3 w-100";
 
-                for (let j = 0; j < 2 && (i + j) <= totalSeats; j++) {
-                    row.appendChild(createSeat(String(i + j)));
+                // Left side (2 seats)
+                for (let j = 0; j < 2 && (i + j) < seats.length; j++) {
+                    row.appendChild(createSeat(seats[i + j]));
                 }
 
+                // Aisle
                 const aisle = document.createElement("div");
                 aisle.style.width = "40px";
                 row.appendChild(aisle);
 
-                for (let j = 2; j < 4 && (i + j) <= totalSeats; j++) {
-                    row.appendChild(createSeat(String(i + j)));
+                // Right side (2 seats)
+                for (let j = 2; j < 4 && (i + j) < seats.length; j++) {
+                    row.appendChild(createSeat(seats[i + j]));
                 }
 
                 container.appendChild(row);
             }
         }
 
-        function createSeat(seatNum) {
+        function createSeat(seat) {
+            const seatNum = seat.seat_number;
             const div = document.createElement("div");
             div.className = "seat";
             div.innerText = seatNum;
             div.dataset.seatNumber = seatNum;
+            div.title = `${seat.seat_type} - Deck: ${seat.deck}`;
+            
+            // Apply specific styles for Sleeper seats
+            if (seat.seat_type === 'Sleeper') {
+                div.style.width = "48px";
+                div.style.height = "70px"; // Taller for sleepers
+                div.innerHTML = `<div class="d-flex flex-column align-items-center">
+                                    <span style="font-size: 0.7rem; opacity: 0.7;">Sleeper</span>
+                                    <span>${seatNum}</span>
+                                 </div>`;
+            }
 
-            if (bookedSeats.includes(seatNum)) {
+            if (bookedSeats.includes(String(seatNum))) {
                 div.classList.add("booked");
             } else {
                 div.classList.add("available");
@@ -409,7 +535,7 @@
                 element.classList.add("available");
             } else {
                 selectedSeats.push(seatNum);
-                selectedSeats.sort((a, b) => Number(a) - Number(b));
+                selectedSeats.sort((a, b) => a.localeCompare(b, undefined, {numeric: true, sensitivity: 'base'}));
                 element.classList.remove("available");
                 element.classList.add("selected");
             }
@@ -422,12 +548,18 @@
             document.getElementById("selectedBoardingText").innerText = boardingPoint || "Not selected";
             document.getElementById("selectedDroppingText").innerText = droppingPoint || "Not selected";
 
-            const total = selectedSeats.length * seatPrice;
-            document.getElementById("totalAmount").innerText = `₹${total.toFixed(2)}`;
-
-            document.getElementById("selectedSeatsInput").value = JSON.stringify(selectedSeats);
             document.getElementById("boardingInput").value = boardingPoint;
             document.getElementById("droppingInput").value = droppingPoint;
+            document.getElementById("selectedSeatsInput").value = JSON.stringify(selectedSeats);
+
+            // Food calculation
+            let foodTotal = 0;
+            document.querySelectorAll(".food-checkbox:checked").forEach((checkbox) => {
+                foodTotal += Number(checkbox.dataset.price);
+            });
+
+            const total = (selectedSeats.length * seatPrice) + foodTotal;
+            document.getElementById("totalAmount").innerText = `₹${total.toFixed(2)}`;
 
             const proceedBtn = document.getElementById("proceedBtn");
             const termsCheckbox = document.getElementById("termsConditions");
@@ -476,8 +608,19 @@
 
             const selectedEmergencyItems = Array.from(document.querySelectorAll('input[name="emergency_services"]:checked')).map((checkbox) => checkbox.value);
             const selectedEntertainmentItems = Array.from(document.querySelectorAll('input[name="entertainment_items"]:checked')).map((checkbox) => checkbox.value);
+            const selectedFoodItems = Array.from(document.querySelectorAll('input[name="food_items"]:checked')).map((checkbox) => ({
+                name: checkbox.value,
+                price: Number(checkbox.dataset.price)
+            }));
+
             document.getElementById("emergencyServicesInput").value = JSON.stringify(selectedEmergencyItems);
             document.getElementById("entertainmentItemsInput").value = JSON.stringify(selectedEntertainmentItems);
+            document.getElementById("foodItemsInput").value = JSON.stringify(selectedFoodItems);
+        });
+
+        // Update total when food checkboxes change
+        document.querySelectorAll(".food-checkbox").forEach((checkbox) => {
+            checkbox.addEventListener("change", updateSummary);
         });
 
         createSeatsLayout();

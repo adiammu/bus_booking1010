@@ -171,7 +171,14 @@
                             <p><strong>Bus Name:</strong> {{ booking.bus_name }}</p>
                             <p><strong>Bus Type:</strong> {{ booking.bus_type }}</p>
                             <p><strong>Bus Deck:</strong> {{ booking.double_decker_label }}</p>
-                            <p><strong>Seat Type:</strong> {{ booking.seat_layout_label }}</p>
+                            <p><strong>Seat Type:</strong>
+                                {% if booking.is_double_decker %}
+                                <span class="badge bg-warning text-dark">Sitting</span>
+                                <span class="badge bg-primary">Sleeper</span>
+                                {% else %}
+                                <span class="badge bg-warning text-dark">{{ booking.seat_layout_label }}</span>
+                                {% endif %}
+                            </p>
                             <p><strong>Route:</strong> {{ booking.source }} &rarr; {{ booking.destination }}</p>
                             <p><strong>Travel Date:</strong> {{ booking.travel_date.strftime('%Y-%m-%d') if booking.travel_date else 'N/A' }}</p>
                         </div>
@@ -205,6 +212,22 @@
                     {% if booking.entertainment_items %}
                         {% for item in booking.entertainment_items %}
                             <span class="badge bg-info text-dark me-1">{{ item }}</span>
+                        {% endfor %}
+                    {% else %}
+                        <span class="text-muted">None</span>
+                    {% endif %}
+                </div>
+
+                <div class="detail-block">
+                    <h5 class="mb-3"><i class="fas fa-utensils me-2"></i>Food Items Requested</h5>
+                    {% if booking.food_items %}
+                        {% if booking.food_items is string %}
+                            {% set food_list = booking.food_items|from_json %}
+                        {% else %}
+                            {% set food_list = booking.food_items %}
+                        {% endif %}
+                        {% for item in food_list %}
+                            <span class="badge bg-success text-dark me-1">{{ item.name if item is mapping else item }}</span>
                         {% endfor %}
                     {% else %}
                         <span class="text-muted">None</span>

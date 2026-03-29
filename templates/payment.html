@@ -74,7 +74,12 @@
                                 <p class="mb-1">
                                     <span class="badge bg-secondary">{{ bus.bus_type }}</span>
                                     <span class="badge bg-dark">{{ bus.double_decker_label }}</span>
+                                    {% if bus.is_double_decker %}
+                                    <span class="badge bg-warning text-dark">Sitting</span>
+                                    <span class="badge bg-primary">Sleeper</span>
+                                    {% else %}
                                     <span class="badge bg-warning text-dark">{{ bus.seat_layout_label }}</span>
+                                    {% endif %}
                                 </p>
                                 <p class="mb-1">
                                     <i class="fas fa-chair me-2"></i>Seats: {{ selected_seats|join(', ') }}
@@ -85,9 +90,37 @@
                                 <p class="mb-1">
                                     <i class="fas fa-map-marker me-2"></i>Dropping: {{ dropping_point }}
                                 </p>
+                                {% if emergency_services %}
+                                <p class="mb-1">
+                                    <i class="fas fa-medkit me-2"></i>Emergency Medical: 
+                                    {% for item in emergency_services %}
+                                        <span class="badge bg-warning text-dark me-1">{{ item }}</span>
+                                    {% endfor %}
+                                </p>
+                                {% endif %}
+                                {% if entertainment_items %}
+                                <p class="mb-1">
+                                    <i class="fas fa-gamepad me-2"></i>Entertainment: 
+                                    {% for item in entertainment_items %}
+                                        <span class="badge bg-success text-dark me-1">{{ item }}</span>
+                                    {% endfor %}
+                                </p>
+                                {% endif %}
+                                {% if session.get('selected_food') %}
+                                <p class="mb-1">
+                                    <i class="fas fa-utensils me-2"></i>Food: 
+                                    {% for item in session.get('selected_food') %}
+                                        <span class="badge bg-info text-dark">{{ item.name }}</span>
+                                    {{ ", " if not loop.last else "" }}
+                                    {% endfor %}
+                                </p>
+                                {% endif %}
                             </div>
                             <div class="col-md-4 text-md-end">
-                                <div class="small text-muted">Base Fare: &#8377;{{ "%.2f"|format(base_total_amount or total_amount) }}</div>
+                                <div class="small text-muted">Base Fare: &#8377;{{ "%.2f"|format((base_total_amount or 0) - (food_total or 0)) }}</div>
+                                {% if (food_total or 0) > 0 %}
+                                    <div class="small text-muted">Food Total: +&#8377;{{ "%.2f"|format(food_total or 0) }}</div>
+                                {% endif %}
                                 {% if (total_discount or 0) > 0 %}
                                     <div class="small text-success">Discount: -&#8377;{{ "%.2f"|format(total_discount) }}</div>
                                 {% endif %}

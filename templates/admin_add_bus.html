@@ -104,9 +104,11 @@
                                             <option value="AC">AC</option>
                                             <option value="Non-AC">Non-AC</option>
                                             <option value="Sleeper">Sleeper</option>
+                                            <option value="Seater">Seater</option>
                                             <option value="Semi-Sleeper">Semi-Sleeper</option>
                                             <option value="Volvo">Volvo</option>
                                             <option value="Luxury">Luxury</option>
+                                            <option value="Double Decker">Double Decker</option>
                                         </select>
                                         <div class="invalid-feedback">
                                             Please select a bus type.
@@ -121,10 +123,26 @@
                                         <label for="is_double_decker" class="form-label">
                                             <i class="fas fa-layer-group me-1"></i>Is This a Double Decker? *
                                         </label>
-                                        <select class="form-select" id="is_double_decker" name="is_double_decker" required>
+                                        <select class="form-select" id="is_double_decker" name="is_double_decker" required onchange="toggleDeckSeats()">
                                             <option value="0">No</option>
                                             <option value="1">Yes</option>
                                         </select>
+                                    </div>
+                                </div>
+                                <div class="col-md-3" id="lowerDeckSeatsCol" style="display:none;">
+                                    <div class="mb-3">
+                                        <label for="lower_seats" class="form-label">
+                                            <i class="fas fa-couch me-1"></i>Lower Seats
+                                        </label>
+                                        <input type="number" class="form-control" id="lower_seats" name="lower_seats" value="20">
+                                    </div>
+                                </div>
+                                <div class="col-md-3" id="upperDeckSeatsCol" style="display:none;">
+                                    <div class="mb-3">
+                                        <label for="upper_seats" class="form-label">
+                                            <i class="fas fa-bed me-1"></i>Upper Seats
+                                        </label>
+                                        <input type="number" class="form-control" id="upper_seats" name="upper_seats" value="20">
                                     </div>
                                 </div>
                                 <div class="col-md-6">
@@ -476,6 +494,23 @@
                 this.setCustomValidity('');
             }
         });
+
+        function toggleDeckSeats() {
+            const isDoubleDecker = document.getElementById('is_double_decker').value === '1';
+            const lowerCol = document.getElementById('lowerDeckSeatsCol');
+            const upperCol = document.getElementById('upperDeckSeatsCol');
+            
+            if (isDoubleDecker) {
+                lowerCol.style.display = 'block';
+                upperCol.style.display = 'block';
+            } else {
+                lowerCol.style.display = 'none';
+                upperCol.style.display = 'none';
+            }
+        }
+        
+        // Run on load
+        window.addEventListener('DOMContentLoaded', toggleDeckSeats);
     </script>
 </body>
 </html>

@@ -102,7 +102,12 @@
                                             <p class="mb-2">
                                                 <span class="badge bg-secondary">{{ booking.bus_type }}</span>
                                                 <span class="badge bg-dark">{{ booking.double_decker_label }}</span>
+                                                {% if booking.is_double_decker %}
+                                                <span class="badge bg-warning text-dark">Sitting</span>
+                                                <span class="badge bg-primary">Sleeper</span>
+                                                {% else %}
                                                 <span class="badge bg-warning text-dark">{{ booking.seat_layout_label }}</span>
+                                                {% endif %}
                                             </p>
                                             <div class="row">
                                                 <div class="col-md-6">
@@ -138,11 +143,28 @@
                                                             <span class="text-muted">None</span>
                                                         {% endif %}
                                                     </p>
-                                                    <p class="mb-1">                                                        <i class="fas fa-medkit text-primary me-2"></i>
+                                                    <p class=\"mb-1\">
+                                                        <i class=\"fas fa-medkit text-primary me-2\"></i>
                                                         Emergency Items: 
                                                         {% if booking.emergency_services %}
                                                             {% for item in booking.emergency_services %}
-                                                                <span class="badge bg-warning text-dark me-1">{{ item }}</span>
+                                                                <span class=\"badge bg-warning text-dark me-1\">{{ item }}</span>
+                                                            {% endfor %}
+                                                        {% else %}
+                                                            <span class=\"text-muted\">None</span>
+                                                        {% endif %}
+                                                    </p>
+                                                    <p class=\"mb-1\">
+                                                        <i class=\"fas fa-utensils text-primary me-2\"></i>
+                                                        Food Items: 
+                                                        {% if booking.food_items %}
+                                                            {% if booking.food_items is string %}
+                                                                {% set food_list = booking.food_items|from_json %}
+                                                            {% else %}
+                                                                {% set food_list = booking.food_items %}
+                                                            {% endif %}
+                                                            {% for item in food_list %}
+                                                                <span class=\"badge bg-success text-dark me-1\">{{ item.name if item is mapping else item }}</span>
                                                             {% endfor %}
                                                         {% else %}
                                                             <span class="text-muted">None</span>
@@ -209,7 +231,12 @@
                                             <p class="mb-2">
                                                 <span class="badge bg-secondary">{{ booking.bus_type }}</span>
                                                 <span class="badge bg-dark">{{ booking.double_decker_label }}</span>
+                                                {% if booking.is_double_decker %}
+                                                <span class="badge bg-warning text-dark">Sitting</span>
+                                                <span class="badge bg-primary">Sleeper</span>
+                                                {% else %}
                                                 <span class="badge bg-warning text-dark">{{ booking.seat_layout_label }}</span>
+                                                {% endif %}
                                             </p>
                                             <div class="row">
                                                     <div class="col-md-6">
@@ -296,7 +323,12 @@
                                             <p class="mb-2">
                                                 <span class="badge bg-secondary">{{ booking.bus_type }}</span>
                                                 <span class="badge bg-dark">{{ booking.double_decker_label }}</span>
+                                                {% if booking.is_double_decker %}
+                                                <span class="badge bg-warning text-dark">Sitting</span>
+                                                <span class="badge bg-primary">Sleeper</span>
+                                                {% else %}
                                                 <span class="badge bg-warning text-dark">{{ booking.seat_layout_label }}</span>
+                                                {% endif %}
                                             </p>
                                             <div class="row">
                                                     <div class="col-md-6">
@@ -348,6 +380,22 @@
                                                             {% endif %}
                                                         </p>
                                                         <p class="mb-1">
+                                                            <i class="fas fa-utensils text-primary me-2"></i>
+                                                            Food Items: 
+                                                            {% if booking.food_items %}
+                                                                {% if booking.food_items is string %}
+                                                                    {% set food_list = booking.food_items|from_json %}
+                                                                {% else %}
+                                                                    {% set food_list = booking.food_items %}
+                                                                {% endif %}
+                                                                {% for item in food_list %}
+                                                                    <span class="badge bg-success text-dark me-1">{{ item.name if item is mapping else item }}</span>
+                                                                {% endfor %}
+                                                            {% else %}
+                                                                <span class="text-muted">None</span>
+                                                            {% endif %}
+                                                        </p>
+                                                        <p class="mb-1">
                                                             <i class="fas fa-rupee-sign text-success me-2"></i>
                                                             <strong>{{ "%.2f"|format(booking.total_amount) }}</strong>
                                                         </p>
@@ -385,7 +433,12 @@
                                             <p class="mb-2">
                                                 <span class="badge bg-secondary">{{ booking.bus_type }}</span>
                                                 <span class="badge bg-dark">{{ booking.double_decker_label }}</span>
+                                                {% if booking.is_double_decker %}
+                                                <span class="badge bg-warning text-dark">Sitting</span>
+                                                <span class="badge bg-primary">Sleeper</span>
+                                                {% else %}
                                                 <span class="badge bg-warning text-dark">{{ booking.seat_layout_label }}</span>
+                                                {% endif %}
                                             </p>
                                             <div class="row">
                                                     <div class="col-md-6">
@@ -422,8 +475,31 @@
                                                             {% endif %}
                                                         </p>
                                                         <p class="mb-1">
-                                                            <i class="fas fa-user text-primary me-2"></i>
-                                                            {{ booking.passenger_name }}
+                                                            <i class="fas fa-gamepad text-primary me-2"></i>
+                                                            Entertainment: 
+                                                            {% if booking.entertainment_items %}
+                                                                {% for item in booking.entertainment_items %}
+                                                                    <span class="badge bg-info text-dark me-1">{{ item }}</span>
+                                                                {% endfor %}
+                                                            {% else %}
+                                                                <span class="text-muted">None</span>
+                                                            {% endif %}
+                                                        </p>
+                                                        <p class="mb-1">
+                                                            <i class="fas fa-utensils text-primary me-2"></i>
+                                                            Food Items: 
+                                                            {% if booking.food_items %}
+                                                                {% if booking.food_items is string %}
+                                                                    {% set food_list = booking.food_items|from_json %}
+                                                                {% else %}
+                                                                    {% set food_list = booking.food_items %}
+                                                                {% endif %}
+                                                                {% for item in food_list %}
+                                                                    <span class="badge bg-success text-dark me-1">{{ item.name if item is mapping else item }}</span>
+                                                                {% endfor %}
+                                                            {% else %}
+                                                                <span class="text-muted">None</span>
+                                                            {% endif %}
                                                         </p>
                                                         <p class="mb-1">
                                                             <i class="fas fa-rupee-sign text-success me-2"></i>

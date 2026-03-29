@@ -130,7 +130,7 @@
                                     <div class="form-check">
                                         <input class="form-check-input" type="checkbox" id="terms" name="terms" required>
                                         <label class="form-check-label" for="terms">
-                                            I agree to the <a href="#" class="text-primary">Terms and Conditions</a> and <a href="#" class="text-primary">Privacy Policy</a>
+                                            I agree to the <a href="#" class="text-primary" data-bs-toggle="modal" data-bs-target="#termsModal">Terms and Conditions</a> and <a href="#" class="text-primary" data-bs-toggle="modal" data-bs-target="#privacyModal">Privacy Policy</a>
                                         </label>
                                         <div class="invalid-feedback">
                                             You must agree to the terms and conditions.
@@ -285,5 +285,86 @@
             display: block;
         }
     </style>
+
+    <!-- Terms and Conditions Modal -->
+    <div class="modal fade" id="termsModal" tabindex="-1" aria-labelledby="termsModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content text-dark">
+                <div class="modal-header border-bottom">
+                    <h5 class="modal-title" id="termsModalLabel">
+                        <i class="fas fa-file-contract me-2 text-primary"></i>Terms and Conditions
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body text-start">
+                    <section class="mb-3">
+                        <h6 class="fw-bold"><i class="fas fa-ticket-alt me-2"></i>1. Booking and Cancellation</h6>
+                        <ul>
+                            <li>Passengers must arrive at the boarding point at least 30 minutes before departure.</li>
+                            <li>Seats are confirmed only after successful payment.</li>
+                            <li>Cancellation is not allowed within 2 hours of departure.</li>
+                            <li>Refunds are processed to the original payment method within 5 to 7 business days.</li>
+                        </ul>
+                    </section>
+                    <section class="mb-3">
+                        <h6 class="fw-bold"><i class="fas fa-user-shield me-2"></i>2. Passenger Responsibilities</h6>
+                        <ul>
+                            <li>A valid government-issued ID must be carried during travel.</li>
+                            <li>Passengers are responsible for their personal belongings.</li>
+                            <li>Disruptive behavior may result in denied boarding without refund.</li>
+                        </ul>
+                    </section>
+                    <section>
+                        <h6 class="fw-bold"><i class="fas fa-info-circle me-2"></i>3. Limitation of Liability</h6>
+                        <p>BusHub acts as a facilitator between passengers and operators. While we strive for accuracy, operator timings and amenities are subject to change due to operational reasons.</p>
+                    </section>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal">I Understand</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Privacy Policy Modal -->
+    <div class="modal fade" id="privacyModal" tabindex="-1" aria-labelledby="privacyModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content text-dark">
+                <div class="modal-header border-bottom">
+                    <h5 class="modal-title" id="privacyModalLabel">
+                        <i class="fas fa-user-lock me-2 text-primary"></i>Privacy Policy
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body text-start">
+                    <section class="mb-3">
+                        <h6 class="fw-bold">1. Information We Collect</h6>
+                        <p>We collect personal information such as name, email, phone number, and booking history to provide our services.</p>
+                    </section>
+                    <section class="mb-3">
+                        <h6 class="fw-bold">2. How We Use Your Information</h6>
+                        <ul>
+                            <li>To process your bookings and payments.</li>
+                            <li>To send ticket confirmations and OTPs.</li>
+                            <li>To improve our website and customer service.</li>
+                        </ul>
+                    </section>
+                    <section class="mb-3">
+                        <h6 class="fw-bold">3. Data Security</h6>
+                        <p>We use industry-standard encryption and security measures to protect your personal data from unauthorized access.</p>
+                    </section>
+                    <section>
+                        <h6 class="fw-bold">4. Third-Party Sharing</h6>
+                        <p>We share necessary information with bus operators to facilitate your travel. We do not sell your personal data to third parties.</p>
+                    </section>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Accepted</button>
+                </div>
+            </div>
+        </div>
+    </div>
 </body>
 </html>

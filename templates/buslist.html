@@ -78,14 +78,6 @@
                                 </select>
                             </div>
                             <div class="col-md-3">
-                                <label class="form-label">Seat Type</label>
-                                <select class="form-select" id="seatTypeFilter">
-                                    <option value="">All</option>
-                                    <option value="Sitting">Seater / Sitting</option>
-                                    <option value="Sleeper">Sleeper</option>
-                                </select>
-                            </div>
-                            <div class="col-md-3">
                                 <label class="form-label">Deck Type</label>
                                 <select class="form-select" id="deckFilter">
                                     <option value="">All</option>
@@ -171,7 +163,12 @@
                         <div>
                             <span class="badge bg-secondary">{{ bus.bus_type }}</span>
                             <span class="badge bg-dark">{{ bus.double_decker_label }}</span>
+                            {% if bus.is_double_decker %}
+                            <span class="badge bg-warning text-dark">Sitting</span>
+                            <span class="badge bg-primary">Sleeper</span>
+                            {% else %}
                             <span class="badge bg-warning text-dark">{{ bus.seat_layout_label }}</span>
+                            {% endif %}
                             <span class="badge bg-info">{{ bus.operator }}</span>
                         </div>
 
@@ -252,7 +249,6 @@
     <script>
         // Filter functionality
         document.getElementById('busTypeFilter').addEventListener('change', filterBuses);
-        document.getElementById('seatTypeFilter').addEventListener('change', filterBuses);
         document.getElementById('deckFilter').addEventListener('change', filterBuses);
         document.getElementById('departureFilter').addEventListener('change', filterBuses);
         document.getElementById('priceFilter').addEventListener('change', filterBuses);
@@ -260,11 +256,12 @@
 
         function filterBuses() {
             const busType = document.getElementById('busTypeFilter').value;
-            const seatType = document.getElementById('seatTypeFilter').value;
             const deckType = document.getElementById('deckFilter').value;
             const departure = document.getElementById('departureFilter').value;
             const price = document.getElementById('priceFilter').value;
             const sort = document.getElementById('sortFilter').value;
+            
+            console.log("Filtering with deckType:", deckType); // Debug
 
             const buses = document.querySelectorAll('.bus-card');
             const visibleBuses = [];
@@ -277,14 +274,13 @@
                     show = false;
                 }
 
-                // Seat type filter
-                if (show && seatType && bus.dataset.seatLayout !== seatType) {
-                    show = false;
-                }
 
                 // Deck filter
-                if (show && deckType && bus.dataset.deckType !== deckType) {
-                    show = false;
+                if (show && deckType && deckType !== "") {
+                    const busDeck = bus.dataset.deckType;
+                    if (busDeck !== deckType) {
+                        show = false;
+                    }
                 }
 
                 // Departure time filter
@@ -343,8 +339,12 @@
 
         {% if search_data %}
         document.getElementById('busTypeFilter').value = "{{ search_data.bus_type_pref or '' }}";
-        document.getElementById('seatTypeFilter').value = "{{ search_data.seat_type_pref or '' }}";
-        document.getElementById('deckFilter').value = "{{ search_data.deck_type_pref or '' }}";
+        
+        let deckPref = "{{ search_data.deck_type_pref or '' }}";
+        if (deckPref === "1") deckPref = "Double Decker";
+        if (deckPref === "0") deckPref = "Single Decker";
+        document.getElementById('deckFilter').value = deckPref;
+        
         filterBuses();
         {% endif %}
     </script>

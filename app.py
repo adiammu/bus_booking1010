@@ -29,8 +29,8 @@ app.config['MAIL_USE_SSL'] = False
 # (Previously these were mistakenly set as tuples, which breaks SMTP auth
 # and prevents OTP emails from being sent.)
 #
-app.config['MAIL_USERNAME'] = os.environ.get('MAIL_USERNAME', 'mbhavana109@gmail.com').strip()
-app.config['MAIL_PASSWORD'] = os.environ.get('MAIL_PASSWORD', 'rmrq apsv jpym jjie').strip()
+app.config['MAIL_USERNAME'] = os.environ.get('MAIL_USERNAME', 'adithyaaravind020@gmail.com').strip()
+app.config['MAIL_PASSWORD'] = os.environ.get('MAIL_PASSWORD', 'ymel pvro fhyd rxee').strip()
 app.config['MAIL_DEBUG'] = True
 app.config['MAIL_DEFAULT_SENDER'] = app.config['MAIL_USERNAME']
 #
@@ -42,11 +42,24 @@ app.config['OTP_DEV_FALLBACK'] = str(os.environ.get('OTP_DEV_FALLBACK', 'false')
 
 mail = Mail(app)
 
+# Custom Jinja2 Filters
+@app.template_filter('from_json')
+def from_json_filter(value):
+    if not value:
+        return []
+    try:
+        if isinstance(value, str):
+            import json
+            return json.loads(value)
+        return value
+    except Exception:
+        return []
+
 # Database configuration
 DB_CONFIG = {
     'host': os.environ.get('DB_HOST', 'localhost'),
     'user': os.environ.get('DB_USER', 'root'),
-    'password': os.environ.get('DB_PASSWORD', 'bhavana@123xxjb'),
+    'password': os.environ.get('DB_PASSWORD', 'Adi@thyaa06'),
     'database': os.environ.get('DB_NAME', 'bus_booking')
 }
 
@@ -89,26 +102,41 @@ def calculate_duration(departure_time, arrival_time):
 
 def derive_bus_preferences(bus_row):
     """Populate normalized bus preference fields for templates and legacy rows."""
-    bus_type = str((bus_row or {}).get('bus_type') or '').strip()
-    seat_layout = str((bus_row or {}).get('seat_layout') or '').strip()
-    is_double_decker = bus_row.get('is_double_decker') if bus_row else 0
+    if not bus_row:
+        return bus_row
 
-    if not seat_layout:
-        lowered_bus_type = bus_type.lower()
-        if 'sleeper' in lowered_bus_type:
+    bus_type = str(bus_row.get('bus_type') or '').strip()
+    seat_layout = str(bus_row.get('seat_layout') or '').strip()
+    is_double_decker = bus_row.get('is_double_decker')
+
+    # Normalize seat layout if not present or inconsistent
+    lowered_type = bus_type.lower()
+    if not seat_layout or seat_layout == 'None':
+        if 'sleeper' in lowered_type:
             seat_layout = 'Sleeper'
-        elif 'seater' in lowered_bus_type or 'sitting' in lowered_bus_type:
-            seat_layout = 'Sitting'
         else:
             seat_layout = 'Sitting'
 
-    if is_double_decker in (None, ''):
-        is_double_decker = 1 if 'double decker' in bus_type.lower() else 0
+    # Normalize double decker status
+    if is_double_decker is None or is_double_decker == '':
+        is_double_decker = 1 if 'double decker' in lowered_type else 0
+    else:
+        is_double_decker = int(is_double_decker)
+
+    # If bus_type itself is 'Sleeper' or 'Double Decker', we should try to figure out if it's AC
+    # This helps with legacy data or simplified entries
+    if bus_type in ['Sleeper', 'Double Decker']:
+        if 'AC' in bus_row.get('bus_name', ''):
+             bus_row['bus_type'] = 'AC'
+        else:
+             bus_row['bus_type'] = 'Non-AC'
 
     bus_row['seat_layout'] = seat_layout
     bus_row['seat_layout_label'] = seat_layout
-    bus_row['is_double_decker'] = int(bool(is_double_decker))
-    bus_row['double_decker_label'] = 'Double Decker' if bus_row['is_double_decker'] else 'Single Decker'
+    bus_row['is_double_decker'] = is_double_decker
+    bus_row['double_decker_label'] = 'Double Decker' if is_double_decker else 'Single Decker'
+    bus_row['lower_seats'] = int(bus_row.get('lower_seats') or 20)
+    bus_row['upper_seats'] = int(bus_row.get('upper_seats') or 20)
     return bus_row
 
 
@@ -146,7 +174,7 @@ SAMPLE_ROUTE_CATALOG = [
 
 SAMPLE_BUS_VARIANTS = [
     {
-        "name_template": "GreenLine Express",
+        "name_template": "GreenLine AC Seater",
         "bus_type": "AC",
         "seat_layout": "Sitting",
         "is_double_decker": 0,
@@ -158,43 +186,174 @@ SAMPLE_BUS_VARIANTS = [
         "departure_time": "06:30:00",
     },
     {
-        "name_template": "CityConnect",
-        "bus_type": "Non-AC",
-        "seat_layout": "Sitting",
-        "is_double_decker": 0,
-        "seats_total": 44,
-        "price_factor": 0.82,
-        "rating": 4.0,
-        "operator": "BudgetRide",
-        "amenities": ["Water", "Charging"],
-        "departure_time": "09:45:00",
-    },
-    {
-        "name_template": "Night Rider Sleeper",
-        "bus_type": "Sleeper",
+        "name_template": "Night Rider AC Sleeper",
+        "bus_type": "AC",
         "seat_layout": "Sleeper",
         "is_double_decker": 0,
-        "seats_total": 32,
-        "price_factor": 1.28,
+        "seats_total": 30,
+        "price_factor": 1.45,
         "rating": 4.6,
         "operator": "NightStar",
         "amenities": ["WiFi", "Charging", "Water", "Blanket", "Pillow", "AC"],
-        "departure_time": "21:00:00",
+        "departure_time": "21:30:00",
     },
     {
-        "name_template": "SkyLine Double Deck",
-        "bus_type": "Double Decker",
+        "name_template": "SkyLine AC Double Deck",
+        "bus_type": "AC",
+        "seat_layout": "Sitting",
+        "is_double_decker": 1,
+        "seats_total": 40,
+        "price_factor": 1.25,
+        "rating": 4.5,
+        "operator": "SkyDeck",
+        "amenities": ["WiFi", "Charging", "Water", "Entertainment", "AC"],
+        "departure_time": "14:15:00",
+    },
+    {
+        "name_template": "VistaVibe AC Double Decker",
+        "bus_type": "AC",
+        "seat_layout": "Sitting",
+        "is_double_decker": 1,
+        "seats_total": 44,
+        "price_factor": 1.30,
+        "rating": 4.7,
+        "operator": "VistaLines",
+        "amenities": ["WiFi", "Charging", "Water", "Snacks", "AC"],
+        "departure_time": "08:45:00",
+    },
+    {
+        "name_template": "MegaCruise Double Decker",
+        "bus_type": "AC",
+        "seat_layout": "Sleeper",
+        "is_double_decker": 1,
+        "seats_total": 36,
+        "price_factor": 1.60,
+        "rating": 4.8,
+        "operator": "CruiseTravels",
+        "amenities": ["WiFi", "Charging", "Food", "AC", "Pillow"],
+        "departure_time": "22:00:00",
+    },
+    {
+        "name_template": "UrbanDouble Non-AC Deck",
+        "bus_type": "Non-AC",
+        "seat_layout": "Sitting",
+        "is_double_decker": 1,
+        "seats_total": 52,
+        "price_factor": 0.95,
+        "rating": 4.1,
+        "operator": "UrbanConnect",
+        "amenities": ["Water", "Entertainment"],
+        "departure_time": "16:30:00",
+    },
+    {
+        "name_template": "TwinLevel Luxury AC",
+        "bus_type": "AC",
+        "seat_layout": "Sleeper",
+        "is_double_decker": 1,
+        "seats_total": 32,
+        "price_factor": 1.75,
+        "rating": 4.9,
+        "operator": "LuxuryLink",
+        "amenities": ["WiFi", "Charging", "Personal TV", "AC", "Premium Seat"],
+        "departure_time": "10:15:00",
+    },
+    {
+        "name_template": "ExpressDeck Double",
+        "bus_type": "AC",
         "seat_layout": "Sitting",
         "is_double_decker": 1,
         "seats_total": 48,
-        "price_factor": 1.12,
+        "price_factor": 1.20,
+        "rating": 4.4,
+        "operator": "FastTrack",
+        "amenities": ["Charging", "Water", "AC"],
+        "departure_time": "18:00:00",
+    },
+    {
+        "name_template": "BlueWave AC Double",
+        "bus_type": "AC",
+        "seat_layout": "Sleeper",
+        "is_double_decker": 1,
+        "seats_total": 34,
+        "price_factor": 1.55,
+        "rating": 4.6,
+        "operator": "WaveTravels",
+        "amenities": ["WiFi", "Water", "AC"],
+        "departure_time": "12:30:00",
+    },
+    {
+        "name_template": "CityDeck Non-AC",
+        "bus_type": "Non-AC",
+        "seat_layout": "Sitting",
+        "is_double_decker": 1,
+        "seats_total": 50,
+        "price_factor": 0.85,
+        "rating": 4.0,
+        "operator": "CityConnect",
+        "amenities": ["Water"],
+        "departure_time": "19:45:00",
+    },
+    {
+        "name_template": "Starlight AC Double Decker",
+        "bus_type": "AC",
+        "seat_layout": "Sleeper",
+        "is_double_decker": 1,
+        "seats_total": 36,
+        "price_factor": 1.65,
+        "rating": 4.8,
+        "operator": "StarCruisers",
+        "amenities": ["WiFi", "Charging", "Water", "Snacks", "AC"],
+        "departure_time": "20:30:00",
+    },
+    {
+        "name_template": "Sunrise Double Seater AC",
+        "bus_type": "AC",
+        "seat_layout": "Sitting",
+        "is_double_decker": 1,
+        "seats_total": 48,
+        "price_factor": 1.15,
+        "rating": 4.3,
+        "operator": "MorningSun Express",
+        "amenities": ["WiFi", "Water", "AC", "Entertainment"],
+        "departure_time": "05:15:00",
+    },
+    {
+        "name_template": "Midnight Express Double Deck",
+        "bus_type": "AC",
+        "seat_layout": "Sleeper",
+        "is_double_decker": 1,
+        "seats_total": 38,
+        "price_factor": 1.50,
         "rating": 4.5,
-        "operator": "SkyDeck",
-        "amenities": ["WiFi", "Charging", "Water", "Entertainment"],
-        "departure_time": "14:15:00",
+        "operator": "NightStar",
+        "amenities": ["WiFi", "Charging", "Blanket", "AC"],
+        "departure_time": "23:45:00",
+    },
+    {
+        "name_template": "Royal Double Deck AC",
+        "bus_type": "AC",
+        "seat_layout": "Sitting",
+        "is_double_decker": 1,
+        "seats_total": 42,
+        "price_factor": 1.40,
+        "rating": 4.7,
+        "operator": "RoyalLines",
+        "amenities": ["WiFi", "Charging", "Water", "Personal TV", "AC"],
+        "departure_time": "09:00:00",
+    },
+    {
+        "name_template": "Eco Double Deck Non-AC",
+        "bus_type": "Non-AC",
+        "seat_layout": "Sitting",
+        "is_double_decker": 1,
+        "seats_total": 56,
+        "price_factor": 0.80,
+        "rating": 3.9,
+        "operator": "EcoTravels",
+        "amenities": ["Water"],
+        "departure_time": "17:15:00",
     },
 ]
-
 
 def _time_text(dt_obj):
     return dt_obj.strftime("%H:%M:%S")
@@ -215,10 +374,12 @@ def normalize_sample_bus_names():
     cursor = db.cursor(dictionary=True)
 
     rename_rules = [
-        ("AC", "Sitting", 0, "GreenLine Express"),
-        ("Non-AC", "Sitting", 0, "CityConnect"),
-        ("Sleeper", "Sleeper", 0, "Night Rider Sleeper"),
-        ("Double Decker", "Sitting", 1, "SkyLine Double Deck"),
+        ("AC", "Sitting", 0, "GreenLine AC Seater"),
+        ("Non-AC", "Sitting", 0, "CityConnect Non-AC"),
+        ("AC", "Sleeper", 0, "Night Rider AC Sleeper"),
+        ("AC", "Sitting", 1, "SkyLine AC Double Deck"),
+        ("Non-AC", "Sleeper", 0, "EcoRide Non-AC Sleeper"),
+        ("Non-AC", "Sitting", 1, "UrbanDouble Non-AC"),
     ]
 
     try:
@@ -266,10 +427,10 @@ def ensure_sample_bus_inventory():
                     (route["source"], route["destination"], travel_date),
                 )
                 existing_count = int((cursor.fetchone() or {}).get("cnt") or 0)
-                if existing_count >= 4:
+                if existing_count >= 15:
                     continue
 
-                for variant in SAMPLE_BUS_VARIANTS[existing_count:4]:
+                for variant in SAMPLE_BUS_VARIANTS[existing_count:15]:
                     departure_dt = datetime.strptime(variant["departure_time"], "%H:%M:%S")
                     arrival_dt = departure_dt + timedelta(hours=route["duration_hours"])
                     base_price = max(350, int(route["duration_hours"] * 130 * variant["price_factor"]))
@@ -321,13 +482,21 @@ def ensure_sample_bus_inventory():
                     price_modifier = 1.15 if variant["seat_layout"] == 'Sleeper' else (1.08 if variant["is_double_decker"] else 1.0)
                     upper_start = (variant["seats_total"] // 2) + 1
                     for seat_number in range(1, variant["seats_total"] + 1):
-                        deck = 'Upper' if variant["is_double_decker"] and seat_number >= upper_start else 'Lower'
+                        is_upper = variant["is_double_decker"] and seat_number >= upper_start
+                        deck = 'Upper' if is_upper else 'Lower'
+                        
+                        # Use L/U prefix for double decker seats
+                        if variant["is_double_decker"]:
+                            seat_label = f"U{seat_number - upper_start + 1}" if is_upper else f"L{seat_number}"
+                        else:
+                            seat_label = str(seat_number)
+
                         cursor.execute(
                             """
                             INSERT INTO seat_details (bus_id, seat_number, seat_type, deck, gender_restriction, price_modifier)
                             VALUES (%s, %s, %s, %s, %s, %s)
                             """,
-                            (bus_id, str(seat_number), default_seat_type, deck, 'None', price_modifier),
+                            (bus_id, seat_label, default_seat_type, deck, 'None', price_modifier),
                         )
 
                     cursor.execute(
@@ -448,14 +617,20 @@ def ensure_bus_schema():
         'bus_type': "VARCHAR(20) DEFAULT 'Non-AC'",
         'is_double_decker': "TINYINT(1) DEFAULT 0",
         'seat_layout': "VARCHAR(20) DEFAULT 'Sitting'",
+        'lower_seats': "INT DEFAULT 20",
+        'upper_seats': "INT DEFAULT 20",
         'rating': "DECIMAL(3,2) DEFAULT 4.5",
         'operator': "VARCHAR(100) DEFAULT 'BusHub'",
     }
 
-    # New entertainment options for passengers (kids toys, books, games)
+    # New entertainment and food options for passengers
     cursor.execute("SHOW COLUMNS FROM bookings LIKE 'entertainment_items'")
     if not cursor.fetchone():
         cursor.execute("ALTER TABLE bookings ADD COLUMN entertainment_items JSON NULL")
+
+    cursor.execute("SHOW COLUMNS FROM bookings LIKE 'food_items'")
+    if not cursor.fetchone():
+        cursor.execute("ALTER TABLE bookings ADD COLUMN food_items JSON NULL")
 
     for col, definition in required_or_used_columns.items():
         cursor.execute(f"SHOW COLUMNS FROM buses LIKE '{col}'")
@@ -1398,24 +1573,40 @@ def search():
         source = source.strip()
         destination = destination.strip()
         travel_date = travel_date.strip()
-        # Persist the date the user searched for so booking details match search (bus row may differ in fallback flows).
         session['search_travel_date'] = travel_date
+        
+        seat_type_pref = request.form.get("seat_type")
+        deck_type_pref = request.form.get("deck_type")
 
         # Show all available buses for the selected route from the chosen date onward.
-        # Exact-date buses naturally appear first because of the ordering.
-        cursor.execute("""
+        query = """
             SELECT DISTINCT b.*
             FROM buses b
             JOIN routes r1 ON b.id = r1.bus_id AND LOWER(r1.stop_name) = LOWER(%s)
             JOIN routes r2 ON b.id = r2.bus_id AND LOWER(r2.stop_name) = LOWER(%s)
             WHERE b.travel_date >= %s
               AND r1.stop_order < r2.stop_order
+        """
+        params = [source, destination, travel_date]
+
+        if seat_type_pref:
+            query += " AND b.seat_layout = %s"
+            params.append(seat_type_pref)
+        
+        if deck_type_pref != "" and deck_type_pref is not None:
+            query += " AND b.is_double_decker = %s"
+            params.append(int(deck_type_pref))
+
+        query += """
             GROUP BY b.id
             ORDER BY
                 CASE WHEN b.travel_date = %s THEN 0 ELSE 1 END,
                 b.travel_date ASC,
                 b.departure_time ASC
-        """, (source, destination, travel_date, travel_date))
+        """
+        params.append(travel_date)
+
+        cursor.execute(query, tuple(params))
 
         buses = cursor.fetchall()
 
@@ -1425,8 +1616,8 @@ def search():
                 SELECT * FROM buses
                 WHERE LOWER(source) = LOWER(%s)
                   AND LOWER(destination) = LOWER(%s)
-                WHERE b.travel_date >= %s
-                ORDER BY b.travel_date ASC, b.departure_time ASC
+                  AND travel_date >= %s
+                ORDER BY travel_date ASC, departure_time ASC
             """, (source, destination, travel_date))
             buses = cursor.fetchall()
             if buses:
@@ -1476,6 +1667,8 @@ def search():
             'from': source,
             'to': destination,
             'date': travel_date,
+            'seat_type_pref': seat_type_pref,
+            'deck_type_pref': 'Double Decker' if deck_type_pref == '1' else ('Single Decker' if deck_type_pref == '0' else ''),
         })
 
     return render_template("search.html", popular_routes=get_popular_routes(), current_date=datetime.now().date())
@@ -1606,12 +1799,21 @@ def select_seats(bus_id):
         if not entertainment_items:
             entertainment_items = request.form.getlist("entertainment_items")
 
+        food_items_raw = request.form.get("food_items_str", "[]")
+        try:
+            food_items = json.loads(food_items_raw)
+            if not isinstance(food_items, list):
+                food_items = []
+        except Exception:
+            food_items = []
+
         session['selected_seats'] = selected_seats
         session['boarding_point'] = boarding_point
         session['dropping_point'] = dropping_point
         session['bus_id'] = bus_id
         session['emergency_services'] = emergency_services
         session['entertainment_items'] = entertainment_items
+        session['selected_food'] = food_items
 
         return redirect(url_for("user.payment"))
 
@@ -1694,6 +1896,11 @@ def payment():
             flash("Invalid booking amount. Please try again.", "error")
             return redirect(url_for("user.search"))
 
+        # Add food total
+        selected_food = session.get('selected_food', [])
+        food_total = sum(float(item.get('price', 0)) for item in selected_food)
+        base_total_amount += food_total
+
         display_travel_date = effective_travel_date_from_session(bus)
         travel_date_obj = ensure_date(display_travel_date) or ensure_date(bus.get('travel_date'))
 
@@ -1740,6 +1947,7 @@ def payment():
                 card_id=card_id,
                 emergency_services=session.get('emergency_services', []),
                 entertainment_items=entertainment_items,
+                food_total=food_total,
                 base_total_amount=base_total_amount,
                 first_travel_offer_eligible=first_travel_offer_eligible,
                 seasonal_books_offer_eligible=seasonal_books_offer_eligible,
@@ -1806,23 +2014,33 @@ def payment():
             try:
                 booking_code = "BUS" + str(random.randint(1000, 9999))
                 booking_travel_date = effective_travel_date_from_session(bus)
+                
+                # Validate booking_travel_date
+                if not booking_travel_date:
+                    booking_travel_date = bus.get('travel_date')
+                if not booking_travel_date:
+                    flash("Travel date is missing. Please try again.", "error")
+                    return render_payment_form(contact_number, email, payment_method, upi_id, netbanking_id, card_id)
+                
                 emergency_services = session.get('emergency_services', [])
 
                 has_emergency_column = False
                 has_payment_reference_column = False
                 has_entertainment_column = False
+                has_food_column = False
                 try:
                     cursor.execute("""
                         SELECT COLUMN_NAME
                         FROM information_schema.COLUMNS
                         WHERE TABLE_SCHEMA = DATABASE()
                           AND TABLE_NAME = 'bookings'
-                          AND COLUMN_NAME IN ('emergency_services', 'payment_reference_id', 'entertainment_items')
+                          AND COLUMN_NAME IN ('emergency_services', 'payment_reference_id', 'entertainment_items', 'food_items')
                     """)
                     cols = {r.get("COLUMN_NAME") for r in (cursor.fetchall() or [])}
                     has_emergency_column = "emergency_services" in cols
                     has_payment_reference_column = "payment_reference_id" in cols
                     has_entertainment_column = "entertainment_items" in cols
+                    has_food_column = "food_items" in cols
                 except Exception as schema_check_error:
                     print(f"Could not check bookings optional columns: {schema_check_error}")
 
@@ -1847,6 +2065,13 @@ def payment():
                     except Exception as schema_alter_error:
                         print(f"Could not add entertainment_items column: {schema_alter_error}")
 
+                if not has_food_column:
+                    try:
+                        cursor.execute("ALTER TABLE bookings ADD COLUMN food_items JSON NULL")
+                        has_food_column = True
+                    except Exception as schema_alter_error:
+                        print(f"Could not add food_items column: {schema_alter_error}")
+
                 columns = [
                     "user_id", "bus_id", "seats", "passenger_name", "contact_number", "email",
                     "boarding_point", "dropping_point", "total_amount", "payment_method", "travel_date", "booking_id",
@@ -1859,17 +2084,30 @@ def payment():
                 if has_emergency_column:
                     columns.append("emergency_services")
                     values.append(json.dumps(emergency_services))
-                if has_entertainment_column:
-                    columns.append("entertainment_items")
-                    values.append(json.dumps(session.get('entertainment_items', [])))
                 if has_payment_reference_column:
                     columns.append("payment_reference_id")
                     values.append(payment_reference_id)
+                
+                # Always add entertainment_items and food_items
+                columns.append("entertainment_items")
+                values.append(json.dumps(session.get('entertainment_items', [])))
+                columns.append("food_items")
+                values.append(json.dumps(session.get('selected_food', [])))
 
                 placeholders = ", ".join(["%s"] * len(values))
-                cursor.execute(f"INSERT INTO bookings({', '.join(columns)}) VALUES({placeholders})", tuple(values))
-                db.commit()
-                booking_id = cursor.lastrowid
+                insert_query = f"INSERT INTO bookings({', '.join(columns)}) VALUES({placeholders})"
+                print(f"[DEBUG] Columns: {columns}")
+                print(f"[DEBUG] Values count: {len(values)}, Columns count: {len(columns)}")
+                print(f"[DEBUG] Insert Query: {insert_query}")
+                print(f"[DEBUG] Values: {values}")
+                
+                try:
+                    cursor.execute(insert_query, tuple(values))
+                    db.commit()
+                    booking_id = cursor.lastrowid
+                except Exception as query_error:
+                    print(f"[ERROR] Query execution failed: {query_error}")
+                    raise
 
                 offers_applied = []
                 if selected_first_offer:
@@ -1896,6 +2134,7 @@ def payment():
                     'offers_applied': offers_applied,
                     'emergency_services': emergency_services,
                     'entertainment_items': session.get('entertainment_items', []),
+                    'food_items': session.get('selected_food', []),
                     'payment_reference_id': payment_reference_id,
                     'email': email
                 }
@@ -1915,8 +2154,14 @@ def payment():
 
             except mysql.connector.Error as db_error:
                 db.rollback()
-                print(f"Database error during booking creation: {db_error}")
-                flash("Failed to create booking. Please try again.", "error")
+                print(f"[ERROR] Database error during booking creation: {db_error}")
+                error_msg = str(db_error)
+                if "Unknown column" in error_msg:
+                    flash("Database schema error. Please contact support.", "error")
+                elif "Duplicate entry" in error_msg:
+                    flash("This booking already exists. Please try again.", "error")
+                else:
+                    flash(f"Failed to create booking: {error_msg[:100]}", "error")
                 return render_payment_form(contact_number, email, payment_method, upi_id, netbanking_id, card_id)
 
         return render_payment_form()
@@ -1976,6 +2221,11 @@ def booking_confirmation(booking_id):
         booking['entertainment_items'] = json.loads(booking.get('entertainment_items') or '[]')
     except Exception:
         booking['entertainment_items'] = []
+
+    try:
+        booking['food_items'] = json.loads(booking.get('food_items') or '[]')
+    except Exception:
+        booking['food_items'] = []
 
     booking['travel_date'] = ensure_date(booking.get('travel_date'))
     booking['departure_time'] = ensure_time(booking.get('departure_time'))
@@ -2061,11 +2311,18 @@ def booking_history():
         except Exception:
             booking['entertainment_items'] = []
 
+        try:
+            booking['food_items'] = json.loads(booking.get('food_items') or '[]')
+        except Exception:
+            booking['food_items'] = []
+
         booking['travel_date'] = ensure_date(booking.get('travel_date'))
         booking['departure_time'] = ensure_time(booking.get('departure_time'))
         booking['arrival_time'] = ensure_time(booking.get('arrival_time'))
         derive_bus_preferences(booking)
 
+    cursor.close()
+    db.close()
     return render_template("booking_history.html", bookings=bookings, current_date=datetime.now().date())
 
 @user_bp.route("/refund_info/<int:booking_id>")
@@ -2283,6 +2540,11 @@ def view_ticket(booking_id):
     except Exception:
         booking['entertainment_items'] = []
 
+    try:
+        booking['food_items'] = json.loads(booking.get('food_items') or '[]')
+    except Exception:
+        booking['food_items'] = []
+
     booking['travel_date'] = ensure_date(booking.get('travel_date'))
     booking['departure_time'] = ensure_time(booking.get('departure_time'))
     booking['arrival_time'] = ensure_time(booking.get('arrival_time'))
@@ -2310,6 +2572,21 @@ def download_ticket(booking_id):
     if not booking:
         flash("Booking not found", "error")
         return redirect(url_for("user.booking_history"))
+
+    try:
+        booking['emergency_services'] = json.loads(booking.get('emergency_services') or '[]')
+    except Exception:
+        booking['emergency_services'] = []
+
+    try:
+        booking['entertainment_items'] = json.loads(booking.get('entertainment_items') or '[]')
+    except Exception:
+        booking['entertainment_items'] = []
+
+    try:
+        booking['food_items'] = json.loads(booking.get('food_items') or '[]')
+    except Exception:
+        booking['food_items'] = []
 
     derive_bus_preferences(booking)
 
@@ -2345,6 +2622,22 @@ def verify_ticket(booking_id):
     # Parse and normalize values
     booking['seats_list'] = json.loads(booking['seats'])
     booking['seat_count'] = len(booking['seats_list'])
+    
+    try:
+        booking['emergency_services'] = json.loads(booking.get('emergency_services') or '[]')
+    except Exception:
+        booking['emergency_services'] = []
+
+    try:
+        booking['entertainment_items'] = json.loads(booking.get('entertainment_items') or '[]')
+    except Exception:
+        booking['entertainment_items'] = []
+
+    try:
+        booking['food_items'] = json.loads(booking.get('food_items') or '[]')
+    except Exception:
+        booking['food_items'] = []
+    
     booking['travel_date'] = ensure_date(booking.get('travel_date'))
     booking['departure_time'] = ensure_time(booking.get('departure_time'))
     booking['arrival_time'] = ensure_time(booking.get('arrival_time'))
@@ -2736,10 +3029,12 @@ def manage_buses():
         arrival_time = request.form["arrival_time"]
         travel_date = request.form.get("travel_date")
         price = request.form["price"]
-        seats_total = request.form["seats_total"]
+        is_double_decker = 1 if request.form.get("is_double_decker") == "1" else 0
+        lower_seats = int(request.form.get("lower_seats", 20))
+        upper_seats = int(request.form.get("upper_seats", 20))
+        seats_total = lower_seats + upper_seats if is_double_decker else int(request.form.get("seats_total", 40))
         bus_type = request.form.get("bus_type", "").strip()
         seat_layout = request.form.get("seat_layout", "Sitting").strip() or "Sitting"
-        is_double_decker = 1 if request.form.get("is_double_decker") == "1" else 0
         amenities_raw = request.form.get("amenities", "").strip()
         amenities = [item.strip() for item in amenities_raw.split(",") if item.strip()]
         
@@ -2755,10 +3050,10 @@ def manage_buses():
 
         cursor.execute("""
             INSERT INTO buses(bus_name, source, destination, stops, departure_time, arrival_time,
-                            travel_date, price, seats_total, bus_type, amenities, is_double_decker, seat_layout)
-            VALUES(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                            travel_date, price, seats_total, bus_type, amenities, is_double_decker, seat_layout, lower_seats, upper_seats)
+            VALUES(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         """, (bus_name, source, destination, json.dumps(stops), departure_time, arrival_time,
-              travel_date, price, seats_total, bus_type, json.dumps(amenities), is_double_decker, seat_layout))
+              travel_date, price, seats_total, bus_type, json.dumps(amenities), is_double_decker, seat_layout, lower_seats, upper_seats))
 
         bus_id = cursor.lastrowid
 
@@ -2771,13 +3066,28 @@ def manage_buses():
 
         default_seat_type = 'Sleeper' if seat_layout == 'Sleeper' else 'Seater'
         default_price_modifier = 1.15 if seat_layout == 'Sleeper' else 1.0
-        seats_total_int = int(seats_total)
-        for seat_number in range(1, seats_total_int + 1):
-            deck = 'Upper' if is_double_decker and seat_number > (seats_total_int // 2) else 'Lower'
-            cursor.execute("""
-                INSERT INTO seat_details(bus_id, seat_number, seat_type, deck, gender_restriction, price_modifier)
-                VALUES(%s, %s, %s, %s, %s, %s)
-            """, (bus_id, str(seat_number), default_seat_type, deck, 'None', default_price_modifier))
+        
+        # Generate seats for both decks if double decker
+        if is_double_decker:
+            # Lower deck
+            for i in range(1, lower_seats + 1):
+                cursor.execute("""
+                    INSERT INTO seat_details(bus_id, seat_number, seat_type, deck, gender_restriction, price_modifier)
+                    VALUES(%s, %s, %s, %s, %s, %s)
+                """, (bus_id, f"L{i}", "Seater", "Lower", "None", 1.0))
+            # Upper deck
+            for i in range(1, upper_seats + 1):
+                cursor.execute("""
+                    INSERT INTO seat_details(bus_id, seat_number, seat_type, deck, gender_restriction, price_modifier)
+                    VALUES(%s, %s, %s, %s, %s, %s)
+                """, (bus_id, f"U{i}", "Sleeper", "Upper", "None", 1.15))
+        else:
+            # Normal single deck
+            for seat_number in range(1, int(seats_total) + 1):
+                cursor.execute("""
+                    INSERT INTO seat_details(bus_id, seat_number, seat_type, deck, gender_restriction, price_modifier)
+                    VALUES(%s, %s, %s, %s, %s, %s)
+                """, (bus_id, str(seat_number), default_seat_type, "Lower", "None", default_price_modifier))
 
         db.commit()
         flash("Bus added successfully", "success")
