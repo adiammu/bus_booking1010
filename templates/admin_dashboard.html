@@ -24,14 +24,8 @@
                         <a class="nav-link" href="{{ url_for('admin.manage_buses') }}">
                             <i class="fas fa-bus me-2"></i>Manage Buses
                         </a>
-                        <a class="nav-link" href="{{ url_for('admin.add_bus') }}">
-                            <i class="fas fa-plus me-2"></i>Add Bus
-                        </a>
-                        <a class="nav-link" href="{{ url_for('admin.bookings') }}">
+                        <a class="nav-link" href="{{ url_for('admin.view_bookings') }}">
                             <i class="fas fa-ticket-alt me-2"></i>Bookings
-                        </a>
-                        <a class="nav-link" href="{{ url_for('admin.users') }}">
-                            <i class="fas fa-users me-2"></i>Users
                         </a>
                         <hr class="my-3">
                         <a class="nav-link" href="{{ url_for('admin.logout') }}">
@@ -193,17 +187,11 @@
                             </div>
                             <div class="card-body">
                                 <div class="d-grid gap-2">
-                                    <a href="{{ url_for('admin.add_bus') }}" class="btn btn-primary">
-                                        <i class="fas fa-plus me-2"></i>Add New Bus
+                                    <a href="{{ url_for('admin.manage_buses') }}" class="btn btn-primary">
+                                        <i class="fas fa-plus me-2"></i>Add/Manage Buses
                                     </a>
-                                    <a href="{{ url_for('admin.manage_buses') }}" class="btn btn-success">
-                                        <i class="fas fa-bus me-2"></i>Manage Buses
-                                    </a>
-                                    <a href="{{ url_for('admin.bookings') }}" class="btn btn-warning">
+                                    <a href="{{ url_for('admin.view_bookings') }}" class="btn btn-warning">
                                         <i class="fas fa-ticket-alt me-2"></i>View Bookings
-                                    </a>
-                                    <a href="{{ url_for('admin.users') }}" class="btn btn-info">
-                                        <i class="fas fa-users me-2"></i>Manage Users
                                     </a>
                                 </div>
                             </div>

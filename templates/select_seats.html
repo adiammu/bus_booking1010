@@ -75,15 +75,18 @@
         }
 
         .seat.selected {
-            background: #0d6efd;
-            color: #fff;
-            cursor: pointer;
+            background: #0d6efd !important;
+            color: #fff !important;
+            cursor: pointer !important;
+            box-shadow: 0 8px 16px rgba(13, 110, 253, 0.25) !important;
         }
 
         .seat.booked {
-            background: #f8d7da;
-            color: #842029;
-            cursor: not-allowed;
+            background: #dc3545 !important;
+            color: #fff !important;
+            cursor: not-allowed !important;
+            border: 2px solid #c82333 !important;
+            pointer-events: none !important;
         }
 
         .selection-stat {
@@ -437,15 +440,89 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         const totalSeats = {{ bus.seats_total }};
-        const bookedSeats = {{ booked_seats|tojson }}.map(String);
+        // Normalize booked seats to strings for consistent comparison
+        const rawBookedSeats = {{ booked_seats|tojson }};
+        const bookedSeats = (rawBookedSeats || []).map(seat => String(seat).trim());
         const seatPrice = Number({{ bus.price }});
+        const stopsList = {{ stops_list|tojson }};
 
         let selectedSeats = [];
         let boardingPoint = "";
         let droppingPoint = "";
 
-        const seatsData = {{ seats|tojson }};
+        // Function to calculate distance-based price
+        function calculateDistancePrice(boarding, dropping, modifier = 1.0) {
+            if (!stopsList || stopsList.length === 0) {
+                return seatPrice * modifier;
+            }
+
+            if (!stopsList.includes(boarding) || !stopsList.includes(dropping)) {
+                return seatPrice * modifier;
+            }
+
+            const boardingIdx = stopsList.indexOf(boarding);
+            const droppingIdx = stopsList.indexOf(dropping);
+            const numStops = Math.abs(droppingIdx - boardingIdx);
+
+            let distanceFactor = 1.0;
+            if (numStops === 0) {
+                distanceFactor = 0.3;
+            } else if (numStops === 1) {
+                distanceFactor = 0.4;
+            } else if (numStops === 2) {
+                distanceFactor = 0.5;
+            } else if (numStops === 3) {
+                distanceFactor = 0.6;
+            } else if (numStops === 4) {
+                distanceFactor = 0.75;
+            } else {
+                distanceFactor = 1.0;
+            }
+
+            const finalPrice = seatPrice * distanceFactor * modifier;
+            return Math.round(finalPrice * 100) / 100; // Round to 2 decimal places
+        }
+
+        let seatsData = {{ seats|tojson }};
         const isDoubleDecker = {{ 'true' if bus.is_double_decker else 'false' }};
+
+        // Fallback: Generate seats if seatsData is empty
+        if (!seatsData || seatsData.length === 0) {
+            seatsData = [];
+            if (isDoubleDecker) {
+                // Generate lower deck (usually 1-20 for double decker)
+                for (let i = 1; i <= totalSeats / 2; i++) {
+                    seatsData.push({
+                        bus_id: {{ bus.id }},
+                        seat_number: String(i),
+                        seat_type: 'Seater',
+                        deck: 'Lower',
+                        price_modifier: '1.00'
+                    });
+                }
+                // Generate upper deck (starting with U prefix)
+                for (let i = 1; i <= totalSeats / 2; i++) {
+                    seatsData.push({
+                        bus_id: {{ bus.id }},
+                        seat_number: 'U' + i,
+                        seat_type: 'Sleeper',
+                        deck: 'Upper',
+                        price_modifier: '1.00'
+                    });
+                }
+            } else {
+                // Generate simple numbered seats
+                for (let i = 1; i <= totalSeats; i++) {
+                    seatsData.push({
+                        bus_id: {{ bus.id }},
+                        seat_number: String(i),
+                        seat_type: 'Seater',
+                        deck: 'Lower',
+                        price_modifier: '1.00'
+                    });
+                }
+            }
+        }
 
         function createSeatsLayout() {
             // Natural sort helper function
@@ -457,11 +534,6 @@
                 lowerContainer.innerHTML = "";
                 upperContainer.innerHTML = "";
                 
-                // Filter and natural sort
-                const lowerSeats = seatsData.filter(s => s.deck === 'Lower text').sort(naturalSort);
-                const upperSeats = seatsData.filter(s => s.deck === 'Upper text').sort(naturalSort);
-                
-                // Wait, the deck names in data are 'Lower' and 'Upper'
                 const lowerSeatsFinal = seatsData.filter(s => s.deck === 'Lower').sort(naturalSort);
                 const upperSeatsFinal = seatsData.filter(s => s.deck === 'Upper').sort(naturalSort);
 
@@ -501,7 +573,7 @@
         }
 
         function createSeat(seat) {
-            const seatNum = seat.seat_number;
+            const seatNum = String(seat.seat_number).trim();
             const div = document.createElement("div");
             div.className = "seat";
             div.innerText = seatNum;
@@ -518,10 +590,24 @@
                                  </div>`;
             }
 
-            if (bookedSeats.includes(String(seatNum))) {
+            // Check if seat is booked - compare as strings
+            const isBooked = bookedSeats.includes(seatNum);
+            
+            if (isBooked) {
+                // Add class
                 div.classList.add("booked");
+                // ALSO add inline styles as failsafe
+                div.style.backgroundColor = "#dc3545";
+                div.style.color = "#fff";
+                div.style.borderColor = "#c82333";
+                div.style.cursor = "not-allowed";
+                div.style.pointerEvents = "none";
             } else {
                 div.classList.add("available");
+                // Add inline styles for available seats too
+                div.style.backgroundColor = "#d1f7dc";
+                div.style.color = "#116530";
+                div.style.cursor = "pointer";
                 div.addEventListener("click", () => toggleSeat(seatNum, div));
             }
 
@@ -530,14 +616,26 @@
 
         function toggleSeat(seatNum, element) {
             if (selectedSeats.includes(seatNum)) {
+                // Deselect - switch back to available
                 selectedSeats = selectedSeats.filter((seat) => seat !== seatNum);
                 element.classList.remove("selected");
                 element.classList.add("available");
+                // Apply inline styles
+                element.style.backgroundColor = "#d1f7dc";
+                element.style.color = "#116530";
+                element.style.cursor = "pointer";
+                element.style.boxShadow = "none";
             } else {
+                // Select - switch to selected
                 selectedSeats.push(seatNum);
                 selectedSeats.sort((a, b) => a.localeCompare(b, undefined, {numeric: true, sensitivity: 'base'}));
                 element.classList.remove("available");
                 element.classList.add("selected");
+                // Apply inline styles
+                element.style.backgroundColor = "#0d6efd";
+                element.style.color = "#fff";
+                element.style.cursor = "pointer";
+                element.style.boxShadow = "0 8px 16px rgba(13, 110, 253, 0.25)";
             }
 
             updateSummary();
@@ -558,7 +656,22 @@
                 foodTotal += Number(checkbox.dataset.price);
             });
 
-            const total = (selectedSeats.length * seatPrice) + foodTotal;
+            // Calculate total with dynamic distance-based pricing
+            let seatTotal = 0;
+            if (boardingPoint && droppingPoint && boardingPoint !== droppingPoint) {
+                // Find seat modifiers for selected seats
+                selectedSeats.forEach(seatNum => {
+                    const seatData = seatsData.find(s => String(s.seat_number).trim() === String(seatNum).trim());
+                    const modifier = seatData ? Number(seatData.price_modifier) : 1.0;
+                    const price = calculateDistancePrice(boardingPoint, droppingPoint, modifier);
+                    seatTotal += price;
+                });
+            } else {
+                // If no valid route selected, use base price
+                seatTotal = (selectedSeats.length * seatPrice);
+            }
+
+            const total = seatTotal + foodTotal;
             document.getElementById("totalAmount").innerText = `₹${total.toFixed(2)}`;
 
             const proceedBtn = document.getElementById("proceedBtn");

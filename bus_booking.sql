@@ -285,6 +285,8 @@ INSERT INTO seat_details (bus_id, seat_number, seat_type, deck, gender_restricti
     bus_id INT NOT NULL,
     seats JSON NOT NULL, -- Array of seat objects with details
     emergency_services JSON NULL, -- Optional emergency medical items requested
+    entertainment_items JSON NULL, -- Optional entertainment items
+    food_items JSON NULL, -- Optional food items  
     passenger_name VARCHAR(100) NOT NULL,
     contact_number VARCHAR(15),
     email VARCHAR(100),
@@ -292,12 +294,14 @@ INSERT INTO seat_details (bus_id, seat_number, seat_type, deck, gender_restricti
     dropping_point VARCHAR(100) NOT NULL,
     total_amount DECIMAL(10,2) NOT NULL,
     booking_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     travel_date DATE,
-    booking_id VARCHAR(20) UNIQUE,
-    status ENUM('confirmed', 'cancelled') DEFAULT 'confirmed',
+    booking_id VARCHAR(50) UNIQUE,
+    status ENUM('pending', 'confirmed', 'cancelled') DEFAULT 'confirmed',
     refund_amount DECIMAL(10,2) DEFAULT 0,
     cancelled_at TIMESTAMP NULL,
-    payment_method ENUM('UPI', 'Credit/Debit Card', 'Net Banking') NOT NULL,
+    payment_method VARCHAR(50),
     payment_reference_id VARCHAR(100) NULL,
     FOREIGN KEY (user_id) REFERENCES users(id),
     FOREIGN KEY (bus_id) REFERENCES buses(id),

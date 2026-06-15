@@ -24,14 +24,8 @@
                         <a class="nav-link" href="{{ url_for('admin.manage_buses') }}">
                             <i class="fas fa-bus me-2"></i>Manage Buses
                         </a>
-                        <a class="nav-link" href="{{ url_for('admin.add_bus') }}">
-                            <i class="fas fa-plus me-2"></i>Add Bus
-                        </a>
-                        <a class="nav-link active" href="{{ url_for('admin.bookings') }}">
+                        <a class="nav-link active" href="{{ url_for('admin.view_bookings') }}">
                             <i class="fas fa-ticket-alt me-2"></i>Bookings
-                        </a>
-                        <a class="nav-link" href="{{ url_for('admin.users') }}">
-                            <i class="fas fa-users me-2"></i>Users
                         </a>
                         <hr class="my-3">
                         <a class="nav-link" href="{{ url_for('admin.logout') }}">

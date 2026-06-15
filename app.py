@@ -6,6 +6,7 @@ import random
 import re
 import json
 import os
+import time
 from datetime import datetime, timedelta
 from flask_mail import Mail, Message
 from reportlab.lib.pagesizes import letter
@@ -29,8 +30,8 @@ app.config['MAIL_USE_SSL'] = False
 # (Previously these were mistakenly set as tuples, which breaks SMTP auth
 # and prevents OTP emails from being sent.)
 #
-app.config['MAIL_USERNAME'] = os.environ.get('MAIL_USERNAME', 'adithyaaravind020@gmail.com').strip()
-app.config['MAIL_PASSWORD'] = os.environ.get('MAIL_PASSWORD', 'ymel pvro fhyd rxee').strip()
+app.config['MAIL_USERNAME'] = os.environ.get('MAIL_USERNAME', 'adminbushub123@gmail.com').strip()
+app.config['MAIL_PASSWORD'] = os.environ.get('MAIL_PASSWORD', 'zczs qxji mdhc khgc').strip()
 app.config['MAIL_DEBUG'] = True
 app.config['MAIL_DEFAULT_SENDER'] = app.config['MAIL_USERNAME']
 #
@@ -564,15 +565,42 @@ def ensure_time(value):
     return value
 
 
+def cleanup_abandoned_pending_bookings(timeout_minutes=15):
+    """Delete pending bookings that have been abandoned for more than timeout_minutes"""
+    try:
+        db = get_db_connection()
+        cursor = db.cursor()
+        
+        # Delete pending bookings that haven't been updated for more than timeout_minutes
+        cursor.execute("""
+            DELETE FROM bookings 
+            WHERE status = 'pending' 
+            AND created_at < DATE_SUB(NOW(), INTERVAL %s MINUTE)
+        """, (timeout_minutes,))
+        
+        deleted_count = cursor.rowcount
+        db.commit()
+        
+        if deleted_count > 0:
+            print(f"[CLEANUP] Removed {deleted_count} abandoned pending bookings")
+        
+        cursor.close()
+        db.close()
+        return deleted_count
+    except Exception as e:
+        print(f"[ERROR] Failed to cleanup abandoned pending bookings: {e}")
+        return 0
+
+
 def get_available_seats(bus_id):
-    """Get available seats for a bus"""
+    """Get available seats for a bus - includes both confirmed AND pending bookings"""
     db = get_db_connection()
     cursor = db.cursor(dictionary=True)
 
-    # Get all booked seats
+    # Get all booked seats (both confirmed and pending - as they should not be available)
     cursor.execute("""
         SELECT seats FROM bookings
-        WHERE bus_id = %s AND status = 'confirmed'
+        WHERE bus_id = %s AND status IN ('confirmed', 'pending')
     """, (bus_id,))
     bookings = cursor.fetchall()
 
@@ -587,8 +615,108 @@ def get_available_seats(bus_id):
     bus = cursor.fetchone()
     total_seats = bus['seats_total'] if bus else 40
 
+    cursor.close()
+    db.close()
+
     available_count = total_seats - len(booked_seats)
     return available_count, list(booked_seats)
+
+
+def calculate_distance_based_price(bus, boarding_point, dropping_point, seat_price_modifier=1.0, stops_list=None):
+    """
+    Calculate price based on distance between boarding and dropping points.
+    Formula: base_price * (distance_factor) * seat_price_modifier
+    
+    distance_factor is based on number of stops:
+    - 1 stop: 0.4x (short journey)
+    - 2 stops: 0.5x 
+    - 3 stops: 0.6x 
+    - 4 stops: 0.75x
+    - 5+ stops: 1.0x (full journey)
+    """
+    try:
+        base_price = float(bus.get('price', 0))
+        if base_price <= 0:
+            return 0
+        
+        # Get stops list - either passed as parameter or from bus object
+        if not stops_list:
+            stops_json = bus.get('stops')
+            
+            if stops_json:
+                if isinstance(stops_json, str):
+                    try:
+                        stops_list = json.loads(stops_json)
+                    except json.JSONDecodeError:
+                        stops_list = []
+                elif isinstance(stops_json, list):
+                    stops_list = stops_json
+            
+            # Try routes table as fallback
+            if not stops_list:
+                db = get_db_connection()
+                cursor = db.cursor(dictionary=True)
+                
+                cursor.execute("""
+                    SELECT stop_name, stop_order
+                    FROM routes
+                    WHERE bus_id = %s
+                    ORDER BY stop_order ASC
+                """, (bus['id'],))
+                
+                routes = cursor.fetchall()
+                cursor.close()
+                db.close()
+                
+                if routes:
+                    stops_list = [r['stop_name'] for r in routes]
+        
+        # If still no stops found, return base price
+        if not stops_list:
+            final_price = base_price * float(seat_price_modifier)
+            print(f"[PRICE] No stops available. Using full price: {final_price}")
+            return round(final_price, 2)
+        
+        # Check if boarding and dropping points exist
+        if boarding_point not in stops_list or dropping_point not in stops_list:
+            final_price = base_price * float(seat_price_modifier)
+            print(f"[PRICE] Points not in stops. Boarding: {boarding_point}, Dropping: {dropping_point}, Stops: {stops_list}")
+            return round(final_price, 2)
+        
+        # Calculate number of stops between boarding and dropping
+        boarding_idx = stops_list.index(boarding_point)
+        dropping_idx = stops_list.index(dropping_point)
+        num_stops = abs(dropping_idx - boarding_idx)
+        
+        # Calculate distance factor based on number of stops
+        if num_stops == 0:
+            distance_factor = 0.3
+        elif num_stops == 1:
+            distance_factor = 0.4  # Adjacent stops
+        elif num_stops == 2:
+            distance_factor = 0.5
+        elif num_stops == 3:
+            distance_factor = 0.6
+        elif num_stops == 4:
+            distance_factor = 0.75
+        else:
+            distance_factor = 1.0  # 5+ stops (full journey)
+        
+        final_price = base_price * distance_factor * float(seat_price_modifier)
+        final_price = round(final_price, 2)
+        
+        print(f"[PRICE] Journey: {boarding_point} -> {dropping_point} | Stops: {num_stops} | Factor: {distance_factor}x | Base: ₹{base_price} | Modifier: {seat_price_modifier}x | Final: ₹{final_price}")
+        
+        return final_price
+        
+    except Exception as e:
+        print(f"[ERROR] Error calculating distance-based price: {e}")
+        import traceback
+        traceback.print_exc()
+        try:
+            return round(float(bus.get('price', 0)) * float(seat_price_modifier), 2)
+        except:
+            return 0
 
 
 def ensure_bus_schema():
@@ -1557,6 +1685,9 @@ def require_login():
 @user_bp.route("/search", methods=["GET", "POST"])
 def search():
     """Search buses with multiple stops support"""
+    # Periodic cleanup of abandoned pending bookings
+    cleanup_abandoned_pending_bookings(timeout_minutes=15)
+    
     if request.method == "POST":
         source = request.form.get("from")
         destination = request.form.get("to")
@@ -1825,6 +1956,7 @@ def select_seats(bus_id):
         seats=seats,
         booked_seats=booked_seats,
         display_travel_date=display_travel_date,
+        stops_list=bus.get('stops_list', []),
     )
 
 @user_bp.route("/payment", methods=["GET", "POST"])
@@ -1855,6 +1987,22 @@ def payment():
             return redirect(url_for("user.search"))
         derive_bus_preferences(bus)
 
+        # Fetch routes to build stops list for distance calculation
+        cursor.execute("SELECT * FROM routes WHERE bus_id = %s ORDER BY stop_order", (bus_id,))
+        routes = cursor.fetchall()
+        
+        stops_list = None
+        if routes:
+            stops_list = [r['stop_name'] for r in routes]
+        elif bus.get('stops'):
+            try:
+                stops_list = json.loads(bus['stops'])
+            except:
+                stops_list = None
+        
+        if not stops_list and bus.get('source') and bus.get('destination'):
+            stops_list = [bus['source'], bus['destination']]
+
         selected_seats = session['selected_seats']
         if not selected_seats:
             flash("No seats selected. Please select seats again.", "error")
@@ -1870,6 +2018,37 @@ def payment():
             flash("Invalid seats selected. Please select seats again.", "error")
             return redirect(url_for("user.select_seats", bus_id=bus_id))
 
+        # Create or update pending booking for seat locking
+        pending_booking_id = session.get('pending_booking_id')
+        if not pending_booking_id:
+            # Calculate price with dynamic distance-based pricing
+            seats_data = []
+            for seat in selected_seats:
+                seat_modifier = float(next((s['price_modifier'] for s in seat_details if s['seat_number'] == seat), 1.0))
+                price = calculate_distance_based_price(bus, session['boarding_point'], session['dropping_point'], seat_modifier, stops_list)
+                seats_data.append({"number": seat, "price": price})
+            
+            # Calculate a temporary total amount for the pending booking
+            temp_total = sum(seat['price'] for seat in seats_data)
+            
+            try:
+                cursor.execute("ALTER TABLE bookings ADD COLUMN IF NOT EXISTS last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP")
+            except:
+                pass
+            
+            cursor.execute("""
+                INSERT INTO bookings (user_id, bus_id, seats, passenger_name, contact_number, email, boarding_point, dropping_point, booking_id, status, payment_method, total_amount, created_at, last_updated)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW(), NOW())
+            """, (
+                session['user_id'], bus_id, json.dumps(seats_data), session.get('user_name', 'N/A'),
+                session.get('contact_number', ''), session.get('email', ''),
+                session['boarding_point'], session['dropping_point'],
+                f"P{int(time.time() * 1000) % 1000000}_{session['user_id']}", 'pending', 'Pending', temp_total
+            ))
+            db.commit()
+            pending_booking_id = cursor.lastrowid
+            session['pending_booking_id'] = pending_booking_id
+        
         cursor.execute("""
             SELECT seats FROM bookings
             WHERE bus_id = %s AND status = 'confirmed'
@@ -1891,7 +2070,11 @@ def payment():
             )
             return redirect(url_for("user.select_seats", bus_id=bus_id))
 
-        base_total_amount = sum(float(bus['price']) * float(seat['price_modifier']) for seat in seat_details)
+        # Calculate total with dynamic pricing based on boarding/dropping points
+        base_total_amount = sum(
+            calculate_distance_based_price(bus, session['boarding_point'], session['dropping_point'], float(seat['price_modifier']), stops_list)
+            for seat in seat_details
+        )
         if base_total_amount <= 0:
             flash("Invalid booking amount. Please try again.", "error")
             return redirect(url_for("user.search"))
@@ -2001,7 +2184,6 @@ def payment():
                     flash("Please enter your Card ID/Number.", "error")
                     return render_payment_form(contact_number, email, payment_method, upi_id, netbanking_id, card_id)
 
-            import time
             time.sleep(1)
 
             seats_data = []
@@ -2074,11 +2256,11 @@ def payment():
 
                 columns = [
                     "user_id", "bus_id", "seats", "passenger_name", "contact_number", "email",
-                    "boarding_point", "dropping_point", "total_amount", "payment_method", "travel_date", "booking_id",
+                    "boarding_point", "dropping_point", "total_amount", "payment_method", "travel_date", "booking_id", "status",
                 ]
                 values = [
                     session['user_id'], bus_id, json.dumps(seats_data), session['user_name'], contact_number, email,
-                    session['boarding_point'], session['dropping_point'], total_amount, payment_method, booking_travel_date, booking_code,
+                    session['boarding_point'], session['dropping_point'], total_amount, payment_method, booking_travel_date, booking_code, 'confirmed',
                 ]
 
                 if has_emergency_column:
@@ -2094,20 +2276,63 @@ def payment():
                 columns.append("food_items")
                 values.append(json.dumps(session.get('selected_food', [])))
 
-                placeholders = ", ".join(["%s"] * len(values))
-                insert_query = f"INSERT INTO bookings({', '.join(columns)}) VALUES({placeholders})"
-                print(f"[DEBUG] Columns: {columns}")
-                print(f"[DEBUG] Values count: {len(values)}, Columns count: {len(columns)}")
-                print(f"[DEBUG] Insert Query: {insert_query}")
-                print(f"[DEBUG] Values: {values}")
-                
-                try:
-                    cursor.execute(insert_query, tuple(values))
-                    db.commit()
-                    booking_id = cursor.lastrowid
-                except Exception as query_error:
-                    print(f"[ERROR] Query execution failed: {query_error}")
-                    raise
+                # Check if there's a pending booking to update
+                pending_booking_id = session.get('pending_booking_id')
+                if pending_booking_id:
+                    try:
+                        # Update existing pending booking to confirmed
+                        update_query = """
+                            UPDATE bookings 
+                            SET status = 'confirmed', 
+                                passenger_name = %s,
+                                contact_number = %s,
+                                email = %s,
+                                total_amount = %s,
+                                payment_method = %s,
+                                travel_date = %s,
+                                booking_id = %s,
+                                emergency_services = %s,
+                                entertainment_items = %s,
+                                food_items = %s,
+                                payment_reference_id = %s
+                            WHERE id = %s
+                        """
+                        cursor.execute(update_query, (
+                            session['user_name'], contact_number, email,
+                            total_amount, payment_method, booking_travel_date, booking_code,
+                            json.dumps(emergency_services),
+                            json.dumps(session.get('entertainment_items', [])),
+                            json.dumps(session.get('selected_food', [])),
+                            payment_reference_id,
+                            pending_booking_id
+                        ))
+                        db.commit()
+                        booking_id = pending_booking_id
+                        print(f"[DEBUG] Updated pending booking {pending_booking_id} to confirmed")
+                    except Exception as update_error:
+                        print(f"[ERROR] Failed to update pending booking: {update_error}")
+                        # Fall back to insert if update fails
+                        placeholders = ", ".join(["%s"] * len(values))
+                        insert_query = f"INSERT INTO bookings({', '.join(columns)}) VALUES({placeholders})"
+                        cursor.execute(insert_query, tuple(values))
+                        db.commit()
+                        booking_id = cursor.lastrowid
+                else:
+                    # Create new booking if no pending booking exists
+                    placeholders = ", ".join(["%s"] * len(values))
+                    insert_query = f"INSERT INTO bookings({', '.join(columns)}) VALUES({placeholders})"
+                    print(f"[DEBUG] Columns: {columns}")
+                    print(f"[DEBUG] Values count: {len(values)}, Columns count: {len(columns)}")
+                    print(f"[DEBUG] Insert Query: {insert_query}")
+                    print(f"[DEBUG] Values: {values}")
+                    
+                    try:
+                        cursor.execute(insert_query, tuple(values))
+                        db.commit()
+                        booking_id = cursor.lastrowid
+                    except Exception as query_error:
+                        print(f"[ERROR] Query execution failed: {query_error}")
+                        raise
 
                 offers_applied = []
                 if selected_first_offer:
@@ -2141,10 +2366,12 @@ def payment():
                 if not send_booking_confirmation_email(booking_email_data):
                     print(f"Failed to send booking confirmation email: {getattr(send_email, 'last_error', 'Unknown mail error')}")
 
+                # Clear session data after successful booking
                 session.pop('selected_seats', None)
                 session.pop('boarding_point', None)
                 session.pop('dropping_point', None)
                 session.pop('bus_id', None)
+                session.pop('pending_booking_id', None)
                 session.pop('search_travel_date', None)
                 session.pop('emergency_services', None)
                 session.pop('entertainment_items', None)
@@ -2946,7 +3173,7 @@ def rate_site():
 @admin_bp.before_request
 def require_admin():
     """Require admin login"""
-    if "admin_id" not in session and request.endpoint.startswith('admin.'):
+    if "admin_id" not in session and request.endpoint not in ['admin.login', 'admin.logout']:
         return redirect(url_for("admin.login"))
 
 @admin_bp.route("/login", methods=["GET", "POST"])
@@ -2999,7 +3226,7 @@ def dashboard():
 
     # Recent bookings
     cursor.execute("""
-        SELECT b.id, b.passenger_name, b.total_amount, b.booking_date,
+        SELECT b.id, b.passenger_name, b.total_amount, b.booking_date, b.status,
                buses.bus_name, buses.source, buses.destination, buses.travel_date
         FROM bookings b
         JOIN buses ON b.bus_id = buses.id
@@ -3167,4 +3394,16 @@ def booking_success():
 
 # ================= RUN APP =================
 if __name__ == "__main__":
+    print("\n" + "="*60)
+    print("🚌 BusHub Application Started!")
+    print("="*60)
+    print("\n📱 User Pages:")
+    print("   • Home: http://127.0.0.1:5000/")
+    print("   • Register: http://127.0.0.1:5000/register")
+    print("   • Login: http://127.0.0.1:5000/auth/login")
+    print("\n🔐 Admin Panel:")
+    print("   • Admin Login: http://127.0.0.1:5000/admin/login")
+    print("   • Username: admin")
+    print("   • Password: admin123")
+    print("\n" + "="*60 + "\n")
     app.run(debug=True, host='0.0.0.0', port=5000)
